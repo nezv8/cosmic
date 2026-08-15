@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cosmic Spinning Path Way</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden; 
+            background-color: #000;
+            font-family: sans-serif;
+            color: white;
+            user-select: none; 
+            -webkit-user-select: none;
+        }
+
+        #fx-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1; 
+        }
+
+        /* Lớp giao diện bao phủ toàn màn hình */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 10;
+            pointer-events: none; 
+        }
+
+        /* Định vị logo chính xác 100% ở tâm màn hình */
+        #logo-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            /* Dịch chuyển ngược lại 50% kích thước của chính nó để căn giữa hoàn hảo */
+            transform: translate(-50%, -50%); 
+            width: 50vmin; 
+            height: 50vmin;
+            max-width: 320px;
+            max-height: 320px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #logo {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; 
+            will-change: transform; 
+            filter: drop-shadow(0 0 15px rgba(255, 255, 255, 0.2));
+        }
+
+        /* Định vị nút bấm luôn nằm ở cạnh dưới, không ảnh hưởng tới tâm logo */
+        #controls {
+            position: absolute;
+            bottom: 8%; /* Khoảng cách từ dưới cùng lên */
+            left: 50%;
+            transform: translateX(-50%);
+            pointer-events: auto; 
+            width: 100%;
+            text-align: center;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: clamp(14px, 4vw, 18px); 
+            font-weight: bold;
+            cursor: pointer;
+            background-color: #d50000;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            transition: background-color 0.3s, transform 0.2s;
+            box-shadow: 0 4px 15px rgba(213, 0, 0, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        button:hover {
+            background-color: #ff1744;
+            transform: scale(1.05);
+        }
+        
+        button:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="fx-canvas"></canvas>
+
+    <div id="ui-layer">
+        <div id="logo-container">
+            <img id="logo" src="./logo.png" alt="Porsche Logo">
+        </div>
+
+        <div id="controls">
+            <button id="start-btn">Bắt đầu Không Gian</button>
+        </div>
+    </div>
+
+    <audio id="bg-audio" loop>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        const logo = document.getElementById('logo');
+        const logoContainer = document.getElementById('logo-container');
+        const audio = document.getElementById('bg-audio');
+        const startBtn = document.getElementById('start-btn');
+        const canvas = document.getElementById('fx-canvas');
+        const ctx = canvas.getContext('2d');
+
+        let angle = 0;
+        let speed = 0; 
+        const maxSpeed = 45; 
+        const acceleration = 0.06; 
+        let isSpinning = false;
+
+        let width, height, cx, cy;
+        let currentBaseRadius = 150; 
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            
+            // Lấy tâm chính xác của màn hình, khớp với transform: translate(-50%, -50%)
+            cx = width / 2;
+            cy = height / 2;
+            
+            // Lấy kích thước thực của vùng chứa logo để vẽ Fractal
+            const rect = logoContainer.getBoundingClientRect();
+            // Lấy cạnh lớn nhất (để đảm bảo không bị đè vào các góc của logo)
+            currentBaseRadius = Math.max(rect.width, rect.height) / 2;
+        }
+        
+        window.addEventListener('resize', resize);
+        resize(); // Khởi chạy tính toán kích thước ban đầu
+
+        // Khởi tạo hệ thống sao
+        const numStars = window.innerWidth < 600 ? 150 : 350; 
+        const stars = [];
+        for (let i = 0; i < numStars; i++) {
+            stars.push({
+                x: Math.random() * window.innerWidth - cx,
+                y: Math.random() * window.innerHeight - cy,
+                z: Math.random() * window.innerWidth
+            });
+        }
+
+        // Vẽ hệ đa giác Fractal xung quanh logo
+        function drawFractal(speedFactor) {
+            ctx.save();
+            ctx.translate(cx, cy);
+            
+            // Fractal xoay ngược chiều để tạo ảo giác mạnh
+            ctx.rotate(-angle * Math.PI / 180 * 0.4); 
+            
+            const numShapes = 6;
+            for (let i = 0; i < numShapes; i++) {
+                ctx.beginPath();
+                
+                // Mở rộng bán kính Fractal để bao trọn vòng ngoài logo
+                // Nhân với 1.2 để có khoảng hở đẹp mắt, không dính sát viền ảnh
+                let radius = (currentBaseRadius * 1.25) + (i * currentBaseRadius * 0.15) + (speedFactor * i * currentBaseRadius * 0.25); 
+                let sides = 6; // Lục giác
+                
+                for(let j = 0; j <= sides; j++) {
+                    let a = (j * 2 * Math.PI) / sides;
+                    // Xoay lục giác một chút để các đỉnh trỏ lên trên
+                    let rotatedA = a - (Math.PI / 2); 
+                    let px = radius * Math.cos(rotatedA);
+                    let py = radius * Math.sin(rotatedA);
+                    if(j === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+
+                let hue = (angle + i * 40) % 360;
+                let alpha = 0.25 + (speedFactor * 0.75); 
+                
+                ctx.strokeStyle = `hsla(${hue}, 100%, 55%, ${alpha})`;
+                ctx.lineWidth = Math.max(1.5, (1.5 + speedFactor * 2.5) * (currentBaseRadius/150));
+                ctx.stroke();
+
+                ctx.rotate((angle * 0.015) * Math.PI / 180); 
+            }
+            ctx.restore();
+        }
+
+        function animate() {
+            if (isSpinning) {
+                angle += speed;
+                logo.style.transform = `rotate(${angle}deg)`;
+                
+                if (speed < maxSpeed) speed += acceleration;
+            } else {
+                if (speed > 0) {
+                    speed -= acceleration * 2;
+                    if(speed < 0) speed = 0;
+                    angle += speed;
+                    logo.style.transform = `rotate(${angle}deg)`;
+                }
+            }
+
+            let speedRatio = speed / maxSpeed; 
+
+            // Nền làm mờ để lưu vệt sao và ánh sáng Fractal
+            ctx.fillStyle = 'rgba(5, 5, 8, 0.35)';
+            ctx.fillRect(0, 0, width, height);
+
+            // Cập nhật và vẽ Stars
+            ctx.fillStyle = 'white';
+            stars.forEach(star => {
+                let starSpeed = 0.5 + (speedRatio * 35); // Tốc độ warp
+                star.z -= starSpeed;
+                
+                if (star.z <= 0) {
+                    star.x = Math.random() * width - cx;
+                    star.y = Math.random() * height - cy;
+                    star.z = width;
+                }
+                
+                let k = 256.0 / star.z;
+                let px = star.x * k + cx;
+                let py = star.y * k + cy;
+                let size = (1 - star.z / width) * 2.5; 
+                
+                ctx.beginPath();
+                ctx.arc(px, py, Math.max(0.1, size), 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            drawFractal(speedRatio);
+
+            requestAnimationFrame(animate);
+        }
+
+        requestAnimationFrame(animate);
+
+        startBtn.addEventListener('click', () => {
+            if (!isSpinning) {
+                audio.play().catch(e => console.log("Cần tương tác người dùng để phát tiếng"));
+                startBtn.textContent = "Dừng Lại (Phanh)";
+                startBtn.style.backgroundColor = "#ff9100"; 
+                isSpinning = true;
+            } else {
+                audio.pause();
+                startBtn.textContent = "Bắt đầu Không Gian";
+                startBtn.style.backgroundColor = "#d50000";
+                isSpinning = false;
+            }
+        });
+    </script>
+</body>
+</html>
